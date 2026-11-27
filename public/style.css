@@ -1,0 +1,12 @@
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;background:#14161f;color:#eef;display:flex;align-items:center;justify-content:center}
+.card{width:min(94vw,460px);padding:20px;text-align:center}
+h1{margin:0 0 18px;font-size:2rem;letter-spacing:2px}
+button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:14px 18px;background:#5b6cff;color:#fff;cursor:pointer;width:100%;margin:6px 0}
+button.alt{background:#2a2e42}button:disabled{opacity:.45}
+input{font:inherit;font-size:1.4rem;text-align:center;width:100%;padding:12px;border-radius:12px;border:2px solid #2a2e42;background:#1d2030;color:#fff;margin-top:10px}
+input.code{text-transform:uppercase;letter-spacing:6px}
+.code{font-size:2.2rem;letter-spacing:8px;font-weight:800;color:#ffd24d;cursor:pointer}
+.err{color:#ff7a8a;min-height:1.2em;margin-top:8px}.hide{display:none!important}
+.muted{color:#99a;font-size:.95rem}a.back{color:#99a;text-decoration:none;display:block;text-align:left;margin-bottom:8px}
+.tile{display:block;text-decoration:none;color:#fff;border-radius:16px;padding:22px;margin:12px 0;font-size:1.3rem;font-weight:700}
+.tile small{display:block;font-weight:400;opacity:.85;margin-top:4px;font-size:.9rem}
