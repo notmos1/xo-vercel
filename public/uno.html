@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Uno</title><link rel="stylesheet" href="/style.css">
+<style>
+body{align-items:flex-start}.card{padding:14px 12px 30px;width:min(98vw,560px)}
+h1{margin:0 0 10px}
+.R{background:#d6372f}.Y{background:#f2b60f;color:#222}.G{background:#2f9e4f}.B{background:#2f6fdd}.W{background:#23232b}
+.cd{display:inline-flex;align-items:center;justify-content:center;width:58px;height:86px;border-radius:10px;border:3px solid #fff;font-weight:800;font-size:1.5rem;color:#fff;margin:3px;position:relative;user-select:none;flex:none}
+.cd.Y{color:#222}.cd.W{background:conic-gradient(#d6372f 0 25%,#f2b60f 0 50%,#2f9e4f 0 75%,#2f6fdd 0)}
+.cd span{background:rgba(0,0,0,.35);color:#fff;border-radius:6px;padding:0 5px;font-size:1.25rem}
+.cd.Y span{background:rgba(255,255,255,.5);color:#222}
+.cd.big{width:84px;height:124px;font-size:2.2rem}
+.cd.dim{opacity:.4}.cd.ok{transform:translateY(-8px);box-shadow:0 0 0 3px #ffd24d;cursor:pointer}
+.back{height:86px;width:58px;border-radius:10px;border:3px solid #fff;background:#222;color:#d6372f;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.players{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.pl{background:#1d2030;border-radius:10px;padding:6px 10px;font-size:.9rem;border:2px solid transparent;min-width:70px}
+.pl.turn{border-color:#ffd24d}.pl b{display:block}
+.mid{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0}
+.hand{display:flex;flex-wrap:wrap;justify-content:center;margin-top:8px;padding-top:10px}
+.status{min-height:1.5em;font-size:1.1rem;margin:6px 0;font-weight:600}
+.log{font-size:.82rem;color:#99a;min-height:4.6em;text-align:left;margin:6px 4px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:2px solid #fff;margin-left:6px}
+.picker{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:5}
+.picker .box{background:#1d2030;border-radius:16px;padding:18px;width:min(88vw,320px)}
+.picker .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.picker .g button{height:64px;margin:0}
+.plist div{background:#1d2030;border-radius:10px;padding:10px;margin:6px 0}
+</style></head><body><div class="card">
+<a class="back2 back" href="/" style="all:unset;display:block;color:#99a;cursor:pointer;text-align:left;margin-bottom:6px" onclick="location.href='/'">&larr; Games</a>
+<h1>Uno</h1>
+<div class="err" id="net" style="min-height:0"></div>
+<div id="lobby">
+ <button id="create">Host a room</button>
+ <div class="muted" style="margin:10px 0">or join with a code</div>
+ <input id="codeIn" class="code" maxlength="4" placeholder="CODE" autocomplete="off" style="font-size:1.4rem;color:#fff;letter-spacing:6px">
+ <button id="join" class="alt">Join room</button>
+ <div class="err" id="err"></div>
+</div>
+<div id="wait" class="hide">
+ <div>Room code (tap to copy)</div><div class="code" id="code"></div>
+ <div class="muted">2 to 4 players</div>
+ <div class="plist" id="plist"></div>
+ <button id="start">Start game</button>
+ <div class="muted" id="waitmsg"></div>
+</div>
+<div id="game" class="hide">
+ <div class="muted">Room <b id="gcode"></b> &middot; <span id="dirT"></span></div>
+ <div class="players" id="players"></div>
+ <div class="mid">
+  <div style="text-align:center"><div class="back" id="deck" style="cursor:pointer;width:58px">UNO</div><div class="muted" id="deckN"></div></div>
+  <div style="text-align:center"><div id="top"></div><div class="muted">Color<span class="dot" id="colDot"></span></div></div>
+ </div>
+ <div class="status" id="status"></div>
+ <button id="pass" class="alt hide">Keep it and pass</button>
+ <div class="hand" id="hand"></div>
+ <div class="log" id="log"></div>
+ <button id="again" class="hide">Play again</button>
+ <div class="muted" id="wins"></div>
+</div>
+</div>
+<div class="picker hide" id="picker"><div class="box"><div style="margin-bottom:10px;font-weight:700">Pick a color</div><div class="g">
+<button class="R" data-c="R">Red</button><button class="Y" data-c="Y" style="color:#222">Yellow</button><button class="G" data-c="G">Green</button><button class="B" data-c="B">Blue</button></div></div></div>
+<script src="/poll.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const NAME=localStorage.getItem('gr_name');if(!NAME)location.replace('/');
+let token=null,code=null,v=-1,P=null,M=null;
+const CN={R:'red',Y:'yellow',G:'green',B:'blue'};
+async function api(method,body,qs){
+  const r=await fetch('/api/uno'+(qs||''),{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({error:'Network error'}));
+  if(!r.ok){const e=new Error(j.error||'Error');e.limit=r.status===503;throw e}return j;
+}
+const act=async(a,x)=>{try{render(await api('POST',{action:a,code,token,...x}));P&&P.bump()}catch(e){$('net').textContent=e.message}};
+function enter(j){token=j.token||token;code=j.code;render(j);history.replaceState(null,'','#'+code+'.'+token);P&&P.stop();P=startPolling(poll,m=>{$('net').textContent=m})}
+async function poll(){const j=await api('GET',null,'?code='+code+'&token='+token);if(j.v!==v){render(j);return true}return false}
+$('create').onclick=async()=>{try{enter(await api('POST',{action:'create',name:NAME}))}catch(e){$('err').textContent=e.message}};
+$('join').onclick=async()=>{const c=$('codeIn').value.trim();if(c.length<4){$('err').textContent='Enter the 4 letter code';return}
+ try{enter(await api('POST',{action:'join',code:c,name:NAME}))}catch(e){$('err').textContent=e.message}};
+$('code').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText($('code').textContent);
+$('start').onclick=()=>act('start');$('again').onclick=()=>act('rematch');
+$('deck').onclick=()=>{if(M&&M.status==='playing'&&M.turn===M.me&&!M.drew)act('draw')};
+$('pass').onclick=()=>act('pass');
+let pend=null;
+$('picker').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('picker').classList.add('hide');const i=pend;pend=null;act('play',{i,color:b.dataset.c})});
+function face(c){const k=c[1];return k==='S'?'⊘':k==='V'?'⇄':k==='D'?'+2':k==='F'?'+4':k==='W'?'★':k}
+function cardEl(c,cls){const d=document.createElement('div');d.className='cd '+c[0]+' '+(cls||'');d.innerHTML='<span>'+face(c)+'</span>';return d}
+function render(m){
+  M=m;v=m.v;$('lobby').classList.add('hide');
+  const lobby=m.status==='lobby';
+  $('wait').classList.toggle('hide',!lobby);$('game').classList.toggle('hide',lobby);
+  if(lobby){$('code').textContent=m.code.toUpperCase();
+   $('plist').innerHTML=m.players.map((p,i)=>'<div>'+esc(p.name)+(i===0?' (host)':'')+(i===m.me?' (you)':'')+'</div>').join('');
+   $('start').classList.toggle('hide',!m.host);$('start').disabled=m.players.length<2;
+   $('waitmsg').textContent=m.host?(m.players.length<2?'Waiting for at least one more player. Share the code.':'Ready when you are.'):'Waiting for the host to start.';return}
+  $('gcode').textContent=m.code.toUpperCase();$('dirT').textContent=m.dir===1?'clockwise ↻':'counter-clockwise ↺';
+  $('players').innerHTML=m.players.map((p,i)=>'<div class="pl'+(i===m.turn&&m.status==='playing'?' turn':'')+'"><b>'+esc(p.name)+(i===m.me?' (you)':'')+'</b>'+p.count+' card'+(p.count===1?'':'s')+(p.count===1?' · UNO!':'')+'</div>').join('');
+  const t=$('top');t.innerHTML='';t.appendChild(cardEl(m.top,'big'));
+  $('colDot').className='dot '+m.color;$('deckN').textContent=m.deckCount+' left';
+  const mine=m.me===m.turn&&m.status==='playing';
+  let s;
+  if(m.status==='over')s=m.winner===m.me?'You win! 🎉':m.players[m.winner].name+' wins';
+  else if(mine)s=m.drew?'You drew a playable card. Play it or keep it.':(m.playable.length?'Your turn. Play a card or tap the deck to draw.':'Your turn. Tap the deck to draw.');
+  else s=m.players[m.turn].name+"'s turn";
+  $('status').textContent=s;
+  $('pass').classList.toggle('hide',!(mine&&m.drew));
+  const h=$('hand');h.innerHTML='';
+  m.hand.forEach((c,i)=>{const ok=m.playable.includes(i);const d=cardEl(c,mine?(ok?'ok':'dim'):'');
+   if(ok)d.onclick=()=>{if(c[0]==='W'){pend=i;$('picker').classList.remove('hide')}else act('play',{i})};h.appendChild(d)});
+  $('log').innerHTML=m.log.map(esc).join('<br>');
+  $('again').classList.toggle('hide',!(m.status==='over'&&m.host));
+  $('wins').textContent=Object.keys(m.wins||{}).length?'Wins: '+Object.entries(m.wins).map(([k,n])=>k+' '+n).join(' | '):'';
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+(async()=>{const h=location.hash.slice(1).split('.');if(h.length===2&&h[0]&&h[1]){
+ try{const j=await api('GET',null,'?code='+h[0]+'&token='+h[1]);if(j.me>=0){token=h[1];enter(j)}}catch(e){}}})();
+</script></body></html>
