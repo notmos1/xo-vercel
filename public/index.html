@@ -1,6 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Game Room</title><link rel="stylesheet" href="/style.css"></head><body><div class="card">
+<title>Game Room</title><link rel="stylesheet" href="/style.css"><style>
+#rain{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+#rain span{position:absolute;top:-12vh;line-height:1;animation-name:fall;animation-timing-function:linear;animation-fill-mode:forwards;will-change:transform}
+@keyframes fall{from{transform:translateY(0) rotate(0deg)}to{transform:translateY(126vh) rotate(300deg)}}
+</style></head><body><div class="card">
 <div id="nameView">
  <h1>Game Room</h1>
  <div class="muted">What should we call you?</div>
@@ -15,14 +19,32 @@
  <a class="tile" href="/uno" style="background:#d6372f">Uno<small>2 to 4 players, classic cards</small></a>
  <button class="alt" id="change">Change name</button>
 </div></div>
+<div id="rain" aria-hidden="true"></div>
 <script>
 const $=id=>document.getElementById(id);
+const MAGIC=/^(rodina|heeny)$/i;
+const PETALS=['🌸','🌺','🌷','💐','🌹','🌼','✨','💖','💕','🥰'];
+function rain(){
+  const box=$('rain');if(!box)return;
+  for(let i=0;i<44;i++){
+    const s=document.createElement('span');
+    s.textContent=PETALS[Math.floor(Math.random()*PETALS.length)];
+    const dur=2.4+Math.random()*2.4,delay=Math.random()*1.8,size=18+Math.random()*24;
+    s.style.left=(Math.random()*100)+'vw';
+    s.style.fontSize=size+'px';
+    s.style.animationDuration=dur+'s';
+    s.style.animationDelay=delay+'s';
+    box.appendChild(s);
+    setTimeout(()=>s.remove(),(dur+delay)*1000+300);
+  }
+}
 function show(){const n=localStorage.getItem('gr_name');
  $('nameView').classList.toggle('hide',!!n);$('home').classList.toggle('hide',!n);
  if(n)$('hi').textContent=n;else $('name').focus()}
 function save(){const n=$('name').value.replace(/\s+/g,' ').trim();
  if(!n){$('err').textContent='Type a name first';return}
- localStorage.setItem('gr_name',n.slice(0,14));show()}
+ localStorage.setItem('gr_name',n.slice(0,14));show();
+ if(MAGIC.test(n))rain()}
 $('go').onclick=save;$('name').onkeydown=e=>{if(e.key==='Enter')save()};
 $('change').onclick=()=>{$('name').value=localStorage.getItem('gr_name')||'';localStorage.removeItem('gr_name');show()};
 show();
